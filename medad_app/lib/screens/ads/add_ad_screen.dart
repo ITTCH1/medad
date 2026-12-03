@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import '../../services/ad_service.dart';
 import '../../models/ad_model.dart';
@@ -51,10 +53,16 @@ class AddAdScreenState extends State<AddAdScreen> {
       );
       return;
     }
-    
-    setState(() => _isLoading = true);
-    
+
+    setState(() => _isLoading: true);
     try {
+      // ضغط الصور قبل الرفع
+      List<File> compressedImages = [];
+      for (final image in _images) {
+        final compressed = await _compressImage(image);
+        compressedImages.add(compressed ?? image);
+      }
+
       // إنشاء الإعلان أولاً للحصول على ID
       AdModel ad = AdModel(
         userId: FirebaseAuth.instance.currentUser!.uid,
@@ -67,12 +75,12 @@ class AddAdScreenState extends State<AddAdScreen> {
         phone: _phoneController.text,
         createdAt: DateTime.now(),
       );
-      
+
       String adId = await AdService().addAd(ad);
-      
+
       // رفع الصور
-      List<String> imageUrls = await AdService().uploadImages(_images, adId);
-      
+      List<String> imageUrls = await AdService().uploadImages(compressedImages, adId);
+
       // تحديث الإعلان بصوره
       await AdService().updateAd(adId, {'images': imageUrls});
 
@@ -89,7 +97,26 @@ class AddAdScreenState extends State<AddAdScreen> {
         SnackBar(content: Text('حدث خطأ: ${e.toString()}')),
       );
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// ضغط الصورة قبل الرفع لتقليل حجمها
+  Future<File?> _compressImage(File imageFile) async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final targetPath = '${dir.path}/compressed_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final result = await FlutterImageCompress.compressAndGetFile(
+        imageFile.absolute.path,
+        targetPath,
+        quality: 70,
+        minWidth: 1024,
+        minHeight: 1024,
+      );
+      return result;
+    } catch (e) {
+      debugPrint('❌ فشل ضغط الصورة: $e');
+      return null;
     }
   }
 

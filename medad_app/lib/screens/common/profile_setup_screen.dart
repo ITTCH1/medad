@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import '../../services/auth_service.dart';
 import '../../models/user_model.dart';
@@ -53,18 +55,40 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (_imageFile == null) return null;
 
     try {
+      // ضغط الصورة قبل الرفع لتقليل الحجم
+      File imageToUpload = _imageFile!;
+      try {
+        final dir = await getTemporaryDirectory();
+        final targetPath = '${dir.path}/profile_compressed_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final result = await FlutterImageCompress.compressAndGetFile(
+          imageToUpload.absolute.path,
+          targetPath,
+          quality: 70,
+          minWidth: 1024,
+          minHeight: 1024,
+        );
+        if (result != null) {
+          imageToUpload = File(result);
+        }
+      } catch (e) {
+        debugPrint('⚠️ فشل ضغط الصورة، سيتم رفعها كما هي: $e');
+      }
+
       final fileName =
           '${widget.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final ref =
           FirebaseStorage.instance.ref().child('profile_images/$fileName');
 
-      final bytes = await _imageFile!.readAsBytes();
+      final bytes = await imageToUpload.readAsBytes();
       final metadata = SettableMetadata(
         contentType: 'image/jpeg',
         customMetadata: {'uid': widget.uid},
       );
       final uploadTask = ref.putData(bytes, metadata);
       final snapshot = await uploadTask;
+      if (snapshot.bytesTransferred < 0) {
+        throw Exception('فشل رفع الصورة');
+      }
       final downloadUrl = await snapshot.ref.getDownloadURL();
       debugPrint('✅ Upload success: $downloadUrl');
       return downloadUrl;

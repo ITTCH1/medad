@@ -20,12 +20,20 @@ class AdService {
       String fileName = 'ads/$adId/${DateTime.now().millisecondsSinceEpoch + i}_$i.jpg';
       Reference ref = _storage.ref().child(fileName);
 
-      final bytes = await images[i].readAsBytes();
-      final metadata = SettableMetadata(contentType: 'image/jpeg');
-      final uploadTask = ref.putData(bytes, metadata);
-      final snapshot = await uploadTask;
-      final url = await snapshot.ref.getDownloadURL();
-      urls.add(url);
+      try {
+        final bytes = await images[i].readAsBytes();
+        final metadata = SettableMetadata(contentType: 'image/jpeg');
+        final uploadTask = ref.putData(bytes, metadata);
+
+        // انتظار الرفع والتحقق من نجاحه
+        final snapshot = await uploadTask;
+        final url = await snapshot.ref.getDownloadURL();
+        urls.add(url);
+      } catch (e) {
+        // تسجيل الخطأ ورفع الاستثناء بعلامة واضحة
+        debugPrint('❌ فشل رفع الصورة: $e');
+        throw Exception('فشل رفع الصورة: ${e.toString()}');
+      }
     }
     return urls;
   }
