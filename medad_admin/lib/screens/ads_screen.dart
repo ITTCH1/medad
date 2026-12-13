@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../services/image_downloader.dart';
+
 class AdsScreen extends StatefulWidget {
   const AdsScreen({super.key});
 
@@ -10,6 +12,87 @@ class AdsScreen extends StatefulWidget {
 
 class _AdsScreenState extends State<AdsScreen> {
   String _selectedFilter = 'all';
+  final Set<String> _selectedAdIds = {};
+  bool _isDeletingSelected = false;
+
+  void _toggleAdSelection(String adId, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedAdIds.add(adId);
+      } else {
+        _selectedAdIds.remove(adId);
+      }
+    });
+  }
+
+  void _toggleSelectAll(List<Map<String, dynamic>> ads, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedAdIds.addAll(ads.map((ad) => ad['id'] as String));
+      } else {
+        _selectedAdIds.removeAll(ads.map((ad) => ad['id'] as String));
+      }
+    });
+  }
+
+  Future<void> _deleteSelectedAds() async {
+    final adIds = _selectedAdIds.toList();
+    if (adIds.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف الإعلانات المحددة؟'),
+        content: Text('سيتم حذف ${adIds.length} إعلانًا نهائيًا. لا يمكن التراجع عن هذا الإجراء.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isDeletingSelected = true);
+    var deletedCount = 0;
+    try {
+      final collection = FirebaseFirestore.instance.collection('ads');
+      for (var start = 0; start < adIds.length; start += 450) {
+        final end = (start + 450 < adIds.length) ? start + 450 : adIds.length;
+        final batch = FirebaseFirestore.instance.batch();
+        for (final adId in adIds.sublist(start, end)) {
+          batch.delete(collection.doc(adId));
+        }
+        await batch.commit();
+        deletedCount += end - start;
+      }
+      if (mounted) {
+        setState(() {
+          _selectedAdIds.clear();
+          _isDeletingSelected = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تم حذف $deletedCount إعلانًا')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _selectedAdIds.removeAll(adIds.take(deletedCount));
+          _isDeletingSelected = false;
+        });
+        final message = deletedCount == 0
+            ? 'تعذر حذف الإعلانات: $error'
+            : 'حُذف $deletedCount إعلانًا، وتعذر حذف البقية: $error';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
 
   // ✅ الموافقة على إعلان
   Future<void> _approveAd(String adId) async {
@@ -223,15 +306,31 @@ class _AdsScreenState extends State<AdsScreen> {
 
   // ✅ عرض تفاصيل الإعلان
   void _showAdDetails(Map<String, dynamic> ad) {
+    final images = (ad['images'] as List<dynamic>? ?? [])
+        .whereType<String>()
+        .where((url) => url.trim().isNotEmpty)
+        .toList();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
+        constraints: const BoxConstraints(maxWidth: 640),
         title: Text(ad['title'] ?? 'بدون عنوان'),
-        content: SingleChildScrollView(
-          child: Column(
+        content: SizedBox(
+          width: (MediaQuery.sizeOf(context).width * .8).clamp(0.0, 540.0).toDouble(),
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (images.isNotEmpty) ...[
+                _AdImageGallery(
+                  images: images,
+                  adId: ad['id']?.toString() ?? 'ad',
+                ),
+                const SizedBox(height: 16),
+              ],
               _detailRow('الفئة', ad['category'] ?? ''),
               _detailRow('السعر', '${ad['price'] ?? 0} ريال'),
               _detailRow('الموقع', ad['location'] ?? ''),
@@ -244,6 +343,7 @@ class _AdsScreenState extends State<AdsScreen> {
               ),
               Text(ad['description'] ?? ''),
             ],
+            ),
           ),
         ),
         actions: [
@@ -267,6 +367,52 @@ class _AdsScreenState extends State<AdsScreen> {
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           Text(value),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelectionToolbar(List<Map<String, dynamic>> ads) {
+    final allSelected = ads.isNotEmpty &&
+        ads.every((ad) => _selectedAdIds.contains(ad['id']));
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 8,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: allSelected,
+                onChanged: _isDeletingSelected
+                    ? null
+                    : (selected) => _toggleSelectAll(ads, selected ?? false),
+              ),
+              const Text('تحديد الكل في النتائج'),
+              const SizedBox(width: 6),
+              Text('(${ads.length})', style: TextStyle(color: Colors.grey[600])),
+            ],
+          ),
+          if (_selectedAdIds.isNotEmpty)
+            FilledButton.icon(
+              onPressed: _isDeletingSelected ? null : _deleteSelectedAds,
+              icon: _isDeletingSelected
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.delete_outline),
+              label: Text('حذف المحدد (${_selectedAdIds.length})'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+                foregroundColor: Colors.white,
+              ),
+            ),
         ],
       ),
     );
@@ -368,9 +514,11 @@ class _AdsScreenState extends State<AdsScreen> {
                 }
 
                 return ListView.builder(
-                  itemCount: ads.length,
+                  itemCount: ads.length + 1,
                   itemBuilder: (context, index) {
-                    final ad = ads[index];
+                    if (index == 0) return _buildSelectionToolbar(ads);
+
+                    final ad = ads[index - 1];
                     final isApproved = ad['isApproved'] ?? false;
                     final status = ad['status'] ?? 'active';
                     final isPending = !isApproved;
@@ -421,6 +569,15 @@ class _AdsScreenState extends State<AdsScreen> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            Checkbox(
+                              value: _selectedAdIds.contains(ad['id']),
+                              onChanged: _isDeletingSelected
+                                  ? null
+                                  : (selected) => _toggleAdSelection(
+                                        ad['id'],
+                                        selected ?? false,
+                                      ),
+                            ),
                             // أزرار الموافقة والرفض
                             if (isPending) ...[
                               IconButton(
@@ -468,10 +625,188 @@ class _AdsScreenState extends State<AdsScreen> {
       label: Text(label),
       selected: _selectedFilter == value,
       onSelected: (selected) {
-        setState(() => _selectedFilter = value);
+        setState(() {
+          _selectedFilter = value;
+          _selectedAdIds.clear();
+        });
       },
       selectedColor: Colors.teal.shade100,
       checkmarkColor: Colors.teal,
+    );
+  }
+}
+
+class _AdImageGallery extends StatefulWidget {
+  const _AdImageGallery({required this.images, required this.adId});
+
+  final List<String> images;
+  final String adId;
+
+  @override
+  State<_AdImageGallery> createState() => _AdImageGalleryState();
+}
+
+class _AdImageGalleryState extends State<_AdImageGallery> {
+  late final PageController _pageController;
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _downloadCurrentImage() async {
+    final imageUrl = widget.images[_currentIndex];
+    final path = Uri.tryParse(imageUrl)?.path ?? '';
+    final pathExtension = path.contains('.') ? path.split('.').last : 'jpg';
+    final extension = RegExp(r'^[a-zA-Z0-9]{2,5}$').hasMatch(pathExtension)
+        ? pathExtension
+        : 'jpg';
+
+    try {
+      await downloadImage(
+        imageUrl,
+        filename: '${widget.adId}-image-${_currentIndex + 1}.$extension',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('بدأ تنزيل الصورة')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تعذر تنزيل الصورة. تحقق من صلاحية الوصول إليها.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: double.infinity,
+            height: 280,
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: widget.images.length,
+              onPageChanged: (index) => setState(() => _currentIndex = index),
+              itemBuilder: (context, index) => Container(
+                color: Colors.grey.shade100,
+                alignment: Alignment.center,
+                child: Image.network(
+                  widget.images[index],
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.broken_image_outlined,
+                    size: 48,
+                    color: Colors.grey,
+                  ),
+                  loadingBuilder: (context, child, progress) {
+                    if (progress == null) return child;
+                    return const Center(child: CircularProgressIndicator());
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (widget.images.length > 1) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 68,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: widget.images.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) => InkWell(
+                onTap: () => _pageController.animateToPage(
+                  index,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                ),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: index == _currentIndex
+                          ? Colors.teal
+                          : Colors.grey.shade300,
+                      width: index == _currentIndex ? 2 : 1,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(7),
+                    child: Image.network(
+                      widget.images[index],
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.broken_image_outlined,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'الصورة السابقة',
+                  onPressed: _currentIndex > 0
+                      ? () => _pageController.previousPage(
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeOut,
+                          )
+                      : null,
+                  icon: const Icon(Icons.chevron_left_rounded),
+                ),
+                Text('${_currentIndex + 1} / ${widget.images.length}'),
+                IconButton(
+                  tooltip: 'الصورة التالية',
+                  onPressed: _currentIndex < widget.images.length - 1
+                      ? () => _pageController.nextPage(
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeOut,
+                          )
+                      : null,
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _downloadCurrentImage,
+            icon: const Icon(Icons.download_outlined),
+            label: const Text('تحميل الصورة'),
+          ),
+        ),
+      ],
     );
   }
 }
