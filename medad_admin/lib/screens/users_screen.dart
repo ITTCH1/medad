@@ -12,11 +12,16 @@ class UsersScreen extends StatefulWidget {
 
 class _UsersScreenState extends State<UsersScreen> {
   late String _selectedFilter;
+  late final Stream<QuerySnapshot> _usersStream;
 
   @override
   void initState() {
     super.initState();
     _selectedFilter = widget.initialFilter;
+    _usersStream = FirebaseFirestore.instance
+        .collection('users')
+        .orderBy('createdAt', descending: true)
+        .snapshots();
   }
 
   @override
@@ -29,6 +34,7 @@ class _UsersScreenState extends State<UsersScreen> {
 
   // ✅ دالة الموافقة على مستخدم
   Future<void> _approveUser(String userId, String userType) async {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     try {
       await FirebaseFirestore.instance.collection('users').doc(userId).update({
         'isApproved': true,
@@ -54,7 +60,9 @@ class _UsersScreenState extends State<UsersScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content:
-                Text('تمت الموافقة على ${userType == 'merchant' ? 'التاجر' : 'المندوب'} بنجاح'),
+                Text(isEnglish
+                    ? '${userType == 'merchant' ? 'Merchant' : 'Courier'} approved successfully.'
+                    : 'تمت الموافقة على ${userType == 'merchant' ? 'التاجر' : 'المندوب'} بنجاح'),
             backgroundColor: Colors.green,
           ),
         );
@@ -64,7 +72,7 @@ class _UsersScreenState extends State<UsersScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('حدث خطأ: ${e.toString()}'),
+            content: Text(isEnglish ? 'Error: ${e.toString()}' : 'حدث خطأ: ${e.toString()}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -74,21 +82,24 @@ class _UsersScreenState extends State<UsersScreen> {
 
   // ✅ دالة رفض المستخدم (تعطيل الحساب)
   Future<void> _rejectUser(String userId, String userType) async {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('رفض الطلب'),
+        title: Text(isEnglish ? 'Reject request' : 'رفض الطلب'),
         content: Text(
-          'هل أنت متأكد من رفض ${userType == 'merchant' ? 'طلب التاجر' : 'طلب المندوب'}؟ سيتم تعطيل الحساب.',
+          isEnglish
+              ? 'Are you sure you want to reject this ${userType == 'merchant' ? 'merchant' : 'courier'} request? The account will be disabled.'
+              : 'هل أنت متأكد من رفض ${userType == 'merchant' ? 'طلب التاجر' : 'طلب المندوب'}؟ سيتم تعطيل الحساب.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
+            child: Text(isEnglish ? 'Cancel' : 'إلغاء'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('رفض', style: TextStyle(color: Colors.red)),
+            child: Text(isEnglish ? 'Reject' : 'رفض', style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -120,7 +131,9 @@ class _UsersScreenState extends State<UsersScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('تم رفض طلب ${userType == 'merchant' ? 'التاجر' : 'المندوب'}'),
+            content: Text(isEnglish
+                ? '${userType == 'merchant' ? 'Merchant' : 'Courier'} request rejected.'
+                : 'تم رفض طلب ${userType == 'merchant' ? 'التاجر' : 'المندوب'}'),
             backgroundColor: Colors.orange,
           ),
         );
@@ -130,7 +143,7 @@ class _UsersScreenState extends State<UsersScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('حدث خطأ: ${e.toString()}'),
+            content: Text(isEnglish ? 'Error: ${e.toString()}' : 'حدث خطأ: ${e.toString()}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -162,14 +175,15 @@ class _UsersScreenState extends State<UsersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     return Container(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'إدارة المستخدمين',
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+          Text(
+            isEnglish ? 'User management' : 'إدارة المستخدمين',
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 16),
 
@@ -184,17 +198,17 @@ class _UsersScreenState extends State<UsersScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  const Text('فلترة:', style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text(isEnglish ? 'Filter:' : 'فلترة:', style: const TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(width: 8),
-                  _buildFilterChip('الكل', 'all'),
+                  _buildFilterChip(isEnglish ? 'All' : 'الكل', 'all'),
                   const SizedBox(width: 4),
-                  _buildFilterChip('بانتظار الموافقة', 'pending'),
+                  _buildFilterChip(isEnglish ? 'Pending approval' : 'بانتظار الموافقة', 'pending'),
                   const SizedBox(width: 4),
-                  _buildFilterChip('التجار', 'merchants'),
+                  _buildFilterChip(isEnglish ? 'Merchants' : 'التجار', 'merchants'),
                   const SizedBox(width: 4),
-                  _buildFilterChip('المندوبين', 'delivery'),
+                  _buildFilterChip(isEnglish ? 'Couriers' : 'المندوبين', 'delivery'),
                   const SizedBox(width: 4),
-                  _buildFilterChip('العملاء', 'customers'),
+                  _buildFilterChip(isEnglish ? 'Customers' : 'العملاء', 'customers'),
                 ],
               ),
             ),
@@ -204,10 +218,7 @@ class _UsersScreenState extends State<UsersScreen> {
           // ✅ جدول المستخدمين
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .orderBy('createdAt', descending: true)
-                  .snapshots(),
+              stream: _usersStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Center(child: Text('خطأ: ${snapshot.error}'));
@@ -221,14 +232,13 @@ class _UsersScreenState extends State<UsersScreen> {
                   final data = doc.data() as Map<String, dynamic>;
                   return {'id': doc.id, ...data};
                 }).toList();
+                final allUsers = users;
 
                 // تطبيق الفلتر
                 users = users.where((user) {
                   switch (_selectedFilter) {
                     case 'pending':
-                      return (user['role'] == 'merchant' ||
-                              user['role'] == 'delivery') &&
-                          user['isApproved'] == false;
+                      return _needsApproval(user);
                     case 'merchants':
                       return user['role'] == 'merchant';
                     case 'delivery':
@@ -241,27 +251,36 @@ class _UsersScreenState extends State<UsersScreen> {
                 }).toList();
 
                 if (users.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.people_outline, size: 64, color: Colors.grey[400]),
-                        const SizedBox(height: 16),
-                        Text(
-                          _selectedFilter == 'pending'
-                              ? 'لا يوجد مستخدمين بانتظار الموافقة'
-                              : 'لا يوجد مستخدمين',
-                          style: TextStyle(color: Colors.grey[600]),
+                  return Column(
+                    children: [
+                      _buildUserTypeCards(allUsers),
+                      Expanded(
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.people_outline, size: 64, color: Colors.grey[400]),
+                              const SizedBox(height: 16),
+                              Text(
+                                _selectedFilter == 'pending'
+                              ? (isEnglish ? 'No users awaiting approval' : 'لا يوجد مستخدمين بانتظار الموافقة')
+                              : (isEnglish ? 'No users to display' : 'لا يوجد مستخدمين'),
+                                style: TextStyle(color: Colors.grey[600]),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   );
                 }
 
                 return ListView.builder(
-                  itemCount: users.length,
+                  itemCount: users.length + 1,
                   itemBuilder: (context, index) {
-                    final user = users[index];
+                    if (index == 0) return _buildUserTypeCards(allUsers);
+
+                    final user = users[index - 1];
                     final role = user['role'];
                     final isApproved = user['isApproved'] ?? false;
                     final isActive = user['isActive'] ?? true;
@@ -275,17 +294,17 @@ class _UsersScreenState extends State<UsersScreen> {
 
                     switch (role) {
                       case 'merchant':
-                        roleText = 'تاجر';
+                        roleText = isEnglish ? 'Merchant' : 'تاجر';
                         roleColor = Colors.green;
                         roleIcon = Icons.store;
                         break;
                       case 'delivery':
-                        roleText = 'مندوب';
+                        roleText = isEnglish ? 'Courier' : 'مندوب';
                         roleColor = Colors.orange;
                         roleIcon = Icons.delivery_dining;
                         break;
                       default:
-                        roleText = 'عميل';
+                        roleText = isEnglish ? 'Customer' : 'عميل';
                         roleColor = Colors.blue;
                         roleIcon = Icons.person;
                     }
@@ -297,7 +316,7 @@ class _UsersScreenState extends State<UsersScreen> {
                           backgroundColor: roleColor.withOpacity(0.2),
                           child: Icon(roleIcon, color: roleColor),
                         ),
-                        title: Text(user['name'] ?? 'غير مكتمل'),
+                        title: Text(user['name'] ?? (isEnglish ? 'Incomplete profile' : 'غير مكتمل')),
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -307,13 +326,13 @@ class _UsersScreenState extends State<UsersScreen> {
                               style: TextStyle(fontSize: 12, color: roleColor),
                             ),
                             if (needsApproval)
-                              const Text(
-                                'بانتظار الموافقة',
+                              Text(
+                                isEnglish ? 'Awaiting approval' : 'بانتظار الموافقة',
                                 style: TextStyle(color: Colors.orange, fontSize: 12),
                               ),
                             if (isRejected)
-                              const Text(
-                                'تم الرفض',
+                              Text(
+                                isEnglish ? 'Rejected' : 'تم الرفض',
                                 style: TextStyle(color: Colors.red, fontSize: 12),
                               ),
                           ],
@@ -326,12 +345,12 @@ class _UsersScreenState extends State<UsersScreen> {
                               IconButton(
                                 icon: const Icon(Icons.check_circle, color: Colors.green),
                                 onPressed: () => _approveUser(user['id'], role),
-                                tooltip: 'موافقة',
+                                tooltip: isEnglish ? 'Approve' : 'موافقة',
                               ),
                               IconButton(
                                 icon: const Icon(Icons.cancel, color: Colors.red),
                                 onPressed: () => _rejectUser(user['id'], role),
-                                tooltip: 'رفض',
+                                tooltip: isEnglish ? 'Reject' : 'رفض',
                               ),
                             ],
                             // زر تعطيل/تفعيل للجميع
@@ -342,7 +361,9 @@ class _UsersScreenState extends State<UsersScreen> {
                                   color: isActive ? Colors.orange : Colors.green,
                                 ),
                                 onPressed: () => _toggleUserStatus(user['id'], isActive),
-                                tooltip: isActive ? 'تعطيل' : 'تفعيل',
+                                tooltip: isEnglish
+                                    ? (isActive ? 'Deactivate' : 'Activate')
+                                    : (isActive ? 'تعطيل' : 'تفعيل'),
                               ),
                           ],
                         ),
@@ -359,19 +380,96 @@ class _UsersScreenState extends State<UsersScreen> {
     );
   }
 
+  bool _needsApproval(Map<String, dynamic> user) {
+    final role = user['role'];
+    return (role == 'merchant' || role == 'delivery') &&
+        user['isApproved'] != true && user['status'] != 'rejected';
+  }
+
+  Widget _buildUserTypeCards(List<Map<String, dynamic>> users) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
+    final summaries = [
+      _UserTypeSummary(
+        title: isEnglish ? 'Customers' : 'العملاء',
+        subtitle: isEnglish ? 'Customer accounts' : 'حسابات العملاء',
+        filter: 'customers',
+        count: users.where((user) => user['role'] == 'customer').length,
+        icon: Icons.person_outline_rounded,
+        color: const Color(0xFF4778C7),
+      ),
+      _UserTypeSummary(
+        title: isEnglish ? 'Merchants' : 'التجار',
+        subtitle: isEnglish ? 'Merchant accounts' : 'حسابات المتاجر',
+        filter: 'merchants',
+        count: users.where((user) => user['role'] == 'merchant').length,
+        icon: Icons.storefront_outlined,
+        color: const Color(0xFF168C83),
+      ),
+      _UserTypeSummary(
+        title: isEnglish ? 'Delivery couriers' : 'مندوبو التوصيل',
+        subtitle: isEnglish ? 'Courier accounts' : 'حسابات التوصيل',
+        filter: 'delivery',
+        count: users.where((user) => user['role'] == 'delivery').length,
+        icon: Icons.delivery_dining_outlined,
+        color: const Color(0xFFD88A1B),
+      ),
+      _UserTypeSummary(
+        title: isEnglish ? 'Awaiting approval' : 'بانتظار الاعتماد',
+        subtitle: isEnglish ? 'Merchants and couriers' : 'تجار ومندوبون',
+        filter: 'pending',
+        count: users.where(_needsApproval).length,
+        icon: Icons.pending_actions_outlined,
+        color: const Color(0xFF8061C7),
+      ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 1100
+              ? 4
+              : constraints.maxWidth >= 560
+                  ? 2
+                  : 1;
+          const spacing = 12.0;
+          final cardWidth =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+          return Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: [
+              for (final summary in summaries)
+                SizedBox(
+                  width: cardWidth,
+                  child: _UserTypeCard(
+                    summary: summary,
+                    selected: _selectedFilter == summary.filter,
+                    onTap: () => setState(() => _selectedFilter = summary.filter),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   void _showUserDetails(Map<String, dynamic> user) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(user['name'] ?? 'بيانات المستخدم'),
+        title: Text(user['name'] ?? (isEnglish ? 'User details' : 'بيانات المستخدم')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _detailRow('الدور', user['role'] ?? ''),
-            _detailRow('الهاتف', user['phone'] ?? ''),
+            _detailRow(isEnglish ? 'Role' : 'الدور', user['role'] ?? ''),
+            _detailRow(isEnglish ? 'Phone' : 'الهاتف', user['phone'] ?? ''),
             if (user['email'] != null && user['email'].toString().isNotEmpty)
-              _detailRow('البريد الإلكتروني', user['email']),
+              _detailRow(isEnglish ? 'Email' : 'البريد الإلكتروني', user['email']),
             _detailRow(
               'الحالة',
               user['isApproved'] == true ? 'مقبول' : 'بانتظار الموافقة',
@@ -388,7 +486,7 @@ class _UsersScreenState extends State<UsersScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق'),
+            child: Text(Localizations.localeOf(context).languageCode == 'en' ? 'Close' : 'إغلاق'),
           ),
         ],
       ),
@@ -430,6 +528,107 @@ class _UsersScreenState extends State<UsersScreen> {
       },
       selectedColor: Colors.teal.shade100,
       checkmarkColor: Colors.teal,
+    );
+  }
+}
+
+class _UserTypeSummary {
+  const _UserTypeSummary({
+    required this.title,
+    required this.subtitle,
+    required this.filter,
+    required this.count,
+    required this.icon,
+    required this.color,
+  });
+
+  final String title;
+  final String subtitle;
+  final String filter;
+  final int count;
+  final IconData icon;
+  final Color color;
+}
+
+class _UserTypeCard extends StatelessWidget {
+  const _UserTypeCard({
+    required this.summary,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _UserTypeSummary summary;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 102),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? summary.color : const Color(0xFFE5EBEF),
+              width: selected ? 1.6 : 1,
+            ),
+              color: selected
+                  ? summary.color.withValues(alpha: .06)
+                  : Theme.of(context).colorScheme.surface,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: summary.color.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(summary.icon, color: summary.color, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      summary.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      summary.subtitle,
+                      style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade500),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${summary.count}',
+                style: TextStyle(
+                  color: summary.color,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

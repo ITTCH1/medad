@@ -14,6 +14,16 @@ class _AdsScreenState extends State<AdsScreen> {
   String _selectedFilter = 'all';
   final Set<String> _selectedAdIds = {};
   bool _isDeletingSelected = false;
+  late final Stream<QuerySnapshot> _adsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _adsStream = FirebaseFirestore.instance
+        .collection('ads')
+        .orderBy('createdAt', descending: true)
+        .snapshots();
+  }
 
   void _toggleAdSelection(String adId, bool selected) {
     setState(() {
@@ -306,6 +316,7 @@ class _AdsScreenState extends State<AdsScreen> {
 
   // ✅ عرض تفاصيل الإعلان
   void _showAdDetails(Map<String, dynamic> ad) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final images = (ad['images'] as List<dynamic>? ?? [])
         .whereType<String>()
         .where((url) => url.trim().isNotEmpty)
@@ -316,7 +327,7 @@ class _AdsScreenState extends State<AdsScreen> {
       builder: (context) => AlertDialog(
         scrollable: true,
         constraints: const BoxConstraints(maxWidth: 640),
-        title: Text(ad['title'] ?? 'بدون عنوان'),
+        title: Text(ad['title'] ?? (isEnglish ? 'Untitled ad' : 'بدون عنوان')),
         content: SizedBox(
           width: (MediaQuery.sizeOf(context).width * .8).clamp(0.0, 540.0).toDouble(),
           child: SingleChildScrollView(
@@ -331,14 +342,14 @@ class _AdsScreenState extends State<AdsScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
-              _detailRow('الفئة', ad['category'] ?? ''),
-              _detailRow('السعر', '${ad['price'] ?? 0} ريال'),
-              _detailRow('الموقع', ad['location'] ?? ''),
-              _detailRow('الهاتف', ad['phone'] ?? ''),
-              _detailRow('الحالة', ad['isApproved'] == true ? 'موافق عليه' : 'بانتظار الموافقة'),
+              _detailRow(isEnglish ? 'Category' : 'الفئة', ad['category'] ?? ''),
+              _detailRow(isEnglish ? 'Price' : 'السعر', '${ad['price'] ?? 0} ${isEnglish ? 'SAR' : 'ريال'}'),
+              _detailRow(isEnglish ? 'Location' : 'الموقع', ad['location'] ?? ''),
+              _detailRow(isEnglish ? 'Phone' : 'الهاتف', ad['phone'] ?? ''),
+              _detailRow(isEnglish ? 'Status' : 'الحالة', ad['isApproved'] == true ? (isEnglish ? 'Approved' : 'موافق عليه') : (isEnglish ? 'Pending approval' : 'بانتظار الموافقة')),
               const SizedBox(height: 8),
-              const Text(
-                'الوصف:',
+              Text(
+                isEnglish ? 'Description:' : 'الوصف:',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               Text(ad['description'] ?? ''),
@@ -349,7 +360,7 @@ class _AdsScreenState extends State<AdsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق'),
+            child: Text(isEnglish ? 'Close' : 'إغلاق'),
           ),
         ],
       ),
@@ -373,6 +384,7 @@ class _AdsScreenState extends State<AdsScreen> {
   }
 
   Widget _buildSelectionToolbar(List<Map<String, dynamic>> ads) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final allSelected = ads.isNotEmpty &&
         ads.every((ad) => _selectedAdIds.contains(ad['id']));
 
@@ -392,7 +404,7 @@ class _AdsScreenState extends State<AdsScreen> {
                     ? null
                     : (selected) => _toggleSelectAll(ads, selected ?? false),
               ),
-              const Text('تحديد الكل في النتائج'),
+              Text(isEnglish ? 'Select all results' : 'تحديد الكل في النتائج'),
               const SizedBox(width: 6),
               Text('(${ads.length})', style: TextStyle(color: Colors.grey[600])),
             ],
@@ -407,7 +419,7 @@ class _AdsScreenState extends State<AdsScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.delete_outline),
-              label: Text('حذف المحدد (${_selectedAdIds.length})'),
+              label: Text(isEnglish ? 'Delete selected (${_selectedAdIds.length})' : 'حذف المحدد (${_selectedAdIds.length})'),
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.red.shade700,
                 foregroundColor: Colors.white,
@@ -420,14 +432,15 @@ class _AdsScreenState extends State<AdsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     return Container(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'إدارة الإعلانات',
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+          Text(
+            isEnglish ? 'Ad management' : 'إدارة الإعلانات',
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 16),
 
@@ -442,15 +455,15 @@ class _AdsScreenState extends State<AdsScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  const Text('فلترة:', style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text(isEnglish ? 'Filter:' : 'فلترة:', style: const TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(width: 8),
-                  _buildFilterChip('الكل', 'all'),
+                  _buildFilterChip(isEnglish ? 'All' : 'الكل', 'all'),
                   const SizedBox(width: 4),
-                  _buildFilterChip('بانتظار الموافقة', 'pending'),
+                  _buildFilterChip(isEnglish ? 'Pending approval' : 'بانتظار الموافقة', 'pending'),
                   const SizedBox(width: 4),
-                  _buildFilterChip('الموافق عليها', 'approved'),
+                  _buildFilterChip(isEnglish ? 'Approved' : 'الموافق عليها', 'approved'),
                   const SizedBox(width: 4),
-                  _buildFilterChip('المرفوضة', 'rejected'),
+                  _buildFilterChip(isEnglish ? 'Rejected' : 'المرفوضة', 'rejected'),
                 ],
               ),
             ),
@@ -460,13 +473,10 @@ class _AdsScreenState extends State<AdsScreen> {
           // ✅ قائمة الإعلانات
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('ads')
-                  .orderBy('createdAt', descending: true)
-                  .snapshots(),
+              stream: _adsStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(child: Text('خطأ: ${snapshot.error}'));
+                  return Center(child: Text(isEnglish ? 'Error: ${snapshot.error}' : 'خطأ: ${snapshot.error}'));
                 }
 
                 if (!snapshot.hasData) {
@@ -477,52 +487,57 @@ class _AdsScreenState extends State<AdsScreen> {
                   final data = doc.data() as Map<String, dynamic>;
                   return {'id': doc.id, ...data};
                 }).toList();
+                final allAds = ads;
 
                 // تطبيق الفلتر
                 ads = ads.where((ad) {
-                  final isApproved = ad['isApproved'] ?? false;
-                  final status = ad['status'] ?? 'active';
-
                   switch (_selectedFilter) {
                     case 'pending':
-                      return !isApproved;
+                      return _isPending(ad);
                     case 'approved':
-                      return isApproved;
+                      return _isApproved(ad);
                     case 'rejected':
-                      return status == 'inactive' && !isApproved;
+                      return _isRejected(ad);
                     default:
                       return true;
                   }
                 }).toList();
 
                 if (ads.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.image_not_supported, size: 64, color: Colors.grey[400]),
-                        const SizedBox(height: 16),
-                        Text(
+                  return Column(
+                    children: [
+                      _buildAdStatusCards(allAds),
+                      Expanded(
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.image_not_supported, size: 64, color: Colors.grey[400]),
+                              const SizedBox(height: 16),
+                              Text(
                           _selectedFilter == 'pending'
-                              ? 'لا توجد إعلانات بانتظار الموافقة'
-                              : 'لا توجد إعلانات',
-                          style: TextStyle(color: Colors.grey[600]),
+                              ? (isEnglish ? 'No ads awaiting approval' : 'لا توجد إعلانات بانتظار الموافقة')
+                              : (isEnglish ? 'No ads to display' : 'لا توجد إعلانات'),
+                                style: TextStyle(color: Colors.grey[600]),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   );
                 }
 
                 return ListView.builder(
-                  itemCount: ads.length + 1,
+                  itemCount: ads.length + 2,
                   itemBuilder: (context, index) {
-                    if (index == 0) return _buildSelectionToolbar(ads);
+                    if (index == 0) return _buildAdStatusCards(allAds);
+                    if (index == 1) return _buildSelectionToolbar(ads);
 
-                    final ad = ads[index - 1];
-                    final isApproved = ad['isApproved'] ?? false;
-                    final status = ad['status'] ?? 'active';
-                    final isPending = !isApproved;
-                    final isRejected = status == 'inactive' && !isApproved;
+                    final ad = ads[index - 2];
+                    final isApproved = _isApproved(ad);
+                    final isPending = _isPending(ad);
+                    final isRejected = _isRejected(ad);
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
@@ -544,24 +559,24 @@ class _AdsScreenState extends State<AdsScreen> {
                                 color: Colors.grey[300],
                                 child: const Icon(Icons.image, color: Colors.grey),
                               ),
-                        title: Text(ad['title'] ?? 'بدون عنوان'),
+                        title: Text(ad['title'] ?? (isEnglish ? 'Untitled ad' : 'بدون عنوان')),
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('${ad['price'] ?? 0} ريال | ${ad['category'] ?? ''}'),
+                            Text('${ad['price'] ?? 0} ${isEnglish ? 'SAR' : 'ريال'} | ${ad['category'] ?? ''}'),
                             if (isPending)
-                              const Text(
-                                'بانتظار الموافقة',
+                              Text(
+                                isEnglish ? 'Pending approval' : 'بانتظار الموافقة',
                                 style: TextStyle(color: Colors.orange, fontSize: 12),
                               ),
                             if (isRejected)
-                              const Text(
-                                'تم الرفض',
+                              Text(
+                                isEnglish ? 'Rejected' : 'تم الرفض',
                                 style: TextStyle(color: Colors.red, fontSize: 12),
                               ),
                             if (isApproved)
-                              const Text(
-                                'موافق عليه',
+                              Text(
+                                isEnglish ? 'Approved' : 'موافق عليه',
                                 style: TextStyle(color: Colors.green, fontSize: 12),
                               ),
                           ],
@@ -583,12 +598,12 @@ class _AdsScreenState extends State<AdsScreen> {
                               IconButton(
                                 icon: const Icon(Icons.check_circle, color: Colors.green),
                                 onPressed: () => _approveAd(ad['id']),
-                                tooltip: 'موافقة',
+                                tooltip: isEnglish ? 'Approve' : 'موافقة',
                               ),
                               IconButton(
                                 icon: const Icon(Icons.cancel, color: Colors.red),
                                 onPressed: () => _rejectAd(ad['id']),
-                                tooltip: 'رفض',
+                                tooltip: isEnglish ? 'Reject' : 'رفض',
                               ),
                             ],
                             // زر إعادة الموافقة (للمرفوض)
@@ -596,14 +611,14 @@ class _AdsScreenState extends State<AdsScreen> {
                               IconButton(
                                 icon: const Icon(Icons.check_circle_outline, color: Colors.orange),
                                 onPressed: () => _approveAd(ad['id']),
-                                tooltip: 'إعادة الموافقة',
+                                tooltip: isEnglish ? 'Approve again' : 'إعادة الموافقة',
                               ),
                             ],
                             // زر الحذف
                             IconButton(
                               icon: const Icon(Icons.delete, color: Colors.red),
                               onPressed: () => _deleteAd(ad['id']),
-                              tooltip: 'حذف',
+                              tooltip: isEnglish ? 'Delete' : 'حذف',
                             ),
                           ],
                         ),
@@ -620,6 +635,87 @@ class _AdsScreenState extends State<AdsScreen> {
     );
   }
 
+  bool _isApproved(Map<String, dynamic> ad) => ad['isApproved'] == true;
+
+  bool _isRejected(Map<String, dynamic> ad) =>
+      ad['status'] == 'inactive' && !_isApproved(ad);
+
+  bool _isPending(Map<String, dynamic> ad) =>
+      !_isApproved(ad) && !_isRejected(ad);
+
+  Widget _buildAdStatusCards(List<Map<String, dynamic>> ads) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
+    final summaries = [
+      _AdStatusSummary(
+        title: isEnglish ? 'All ads' : 'كل الإعلانات',
+        subtitle: isEnglish ? 'All ads in the system' : 'جميع الإعلانات المسجلة',
+        filter: 'all',
+        count: ads.length,
+        icon: Icons.campaign_outlined,
+        color: const Color(0xFF4778C7),
+      ),
+      _AdStatusSummary(
+        title: isEnglish ? 'Pending approval' : 'بانتظار الموافقة',
+        subtitle: isEnglish ? 'Ads that need review' : 'إعلانات تحتاج إلى مراجعة',
+        filter: 'pending',
+        count: ads.where(_isPending).length,
+        icon: Icons.pending_actions_outlined,
+        color: const Color(0xFFD88A1B),
+      ),
+      _AdStatusSummary(
+        title: isEnglish ? 'Approved' : 'موافق عليها',
+        subtitle: isEnglish ? 'Published ads' : 'إعلانات منشورة',
+        filter: 'approved',
+        count: ads.where(_isApproved).length,
+        icon: Icons.check_circle_outline_rounded,
+        color: const Color(0xFF168C83),
+      ),
+      _AdStatusSummary(
+        title: isEnglish ? 'Rejected' : 'مرفوضة',
+        subtitle: isEnglish ? 'Unapproved ads' : 'إعلانات غير معتمدة',
+        filter: 'rejected',
+        count: ads.where(_isRejected).length,
+        icon: Icons.block_outlined,
+        color: const Color(0xFFC34D54),
+      ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 1100
+              ? 4
+              : constraints.maxWidth >= 560
+                  ? 2
+                  : 1;
+          const spacing = 12.0;
+          final cardWidth =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+          return Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: [
+              for (final summary in summaries)
+                SizedBox(
+                  width: cardWidth,
+                  child: _AdStatusCard(
+                    summary: summary,
+                    selected: _selectedFilter == summary.filter,
+                    onTap: () => setState(() {
+                      _selectedFilter = summary.filter;
+                      _selectedAdIds.clear();
+                    }),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildFilterChip(String label, String value) {
     return FilterChip(
       label: Text(label),
@@ -632,6 +728,112 @@ class _AdsScreenState extends State<AdsScreen> {
       },
       selectedColor: Colors.teal.shade100,
       checkmarkColor: Colors.teal,
+    );
+  }
+}
+
+class _AdStatusSummary {
+  const _AdStatusSummary({
+    required this.title,
+    required this.subtitle,
+    required this.filter,
+    required this.count,
+    required this.icon,
+    required this.color,
+  });
+
+  final String title;
+  final String subtitle;
+  final String filter;
+  final int count;
+  final IconData icon;
+  final Color color;
+}
+
+class _AdStatusCard extends StatelessWidget {
+  const _AdStatusCard({
+    required this.summary,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _AdStatusSummary summary;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 102),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? summary.color : const Color(0xFFE5EBEF),
+              width: selected ? 1.6 : 1,
+            ),
+            color: selected
+                ? summary.color.withValues(alpha: .06)
+                : Theme.of(context).colorScheme.surface,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: summary.color.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(summary.icon, color: summary.color, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      summary.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      summary.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.blueGrey.shade500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${summary.count}',
+                style: TextStyle(
+                  color: summary.color,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -663,6 +865,7 @@ class _AdImageGalleryState extends State<_AdImageGallery> {
   }
 
   Future<void> _downloadCurrentImage() async {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final imageUrl = widget.images[_currentIndex];
     final path = Uri.tryParse(imageUrl)?.path ?? '';
     final pathExtension = path.contains('.') ? path.split('.').last : 'jpg';
@@ -677,13 +880,13 @@ class _AdImageGalleryState extends State<_AdImageGallery> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('بدأ تنزيل الصورة')),
+        SnackBar(content: Text(isEnglish ? 'Image download started.' : 'بدأ تنزيل الصورة')),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تعذر تنزيل الصورة. تحقق من صلاحية الوصول إليها.'),
+        SnackBar(
+          content: Text(isEnglish ? 'Could not download the image. Check access permissions.' : 'تعذر تنزيل الصورة. تحقق من صلاحية الوصول إليها.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -692,6 +895,7 @@ class _AdImageGalleryState extends State<_AdImageGallery> {
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -773,7 +977,7 @@ class _AdImageGalleryState extends State<_AdImageGallery> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: 'الصورة السابقة',
+                  tooltip: isEnglish ? 'Previous image' : 'الصورة السابقة',
                   onPressed: _currentIndex > 0
                       ? () => _pageController.previousPage(
                             duration: const Duration(milliseconds: 250),
@@ -784,7 +988,7 @@ class _AdImageGalleryState extends State<_AdImageGallery> {
                 ),
                 Text('${_currentIndex + 1} / ${widget.images.length}'),
                 IconButton(
-                  tooltip: 'الصورة التالية',
+                  tooltip: isEnglish ? 'Next image' : 'الصورة التالية',
                   onPressed: _currentIndex < widget.images.length - 1
                       ? () => _pageController.nextPage(
                             duration: const Duration(milliseconds: 250),
@@ -803,7 +1007,7 @@ class _AdImageGalleryState extends State<_AdImageGallery> {
           child: OutlinedButton.icon(
             onPressed: _downloadCurrentImage,
             icon: const Icon(Icons.download_outlined),
-            label: const Text('تحميل الصورة'),
+            label: Text(isEnglish ? 'Download image' : 'تحميل الصورة'),
           ),
         ),
       ],

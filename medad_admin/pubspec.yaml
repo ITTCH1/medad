@@ -41,6 +41,7 @@ dependencies:
   # UI
   google_fonts: ^6.2.1
   flutter_svg: ^2.0.10+1
+  web: ^1.1.1
 
   # Charts (للوحة التحكم)
   fl_chart: ^0.70.2
