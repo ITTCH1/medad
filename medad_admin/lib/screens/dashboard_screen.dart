@@ -2,12 +2,23 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../models/app_appearance.dart';
 import '../widgets/side_menu.dart';
 import 'ads_screen.dart';
+import 'settings_screen.dart';
 import 'users_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({
+    super.key,
+    required this.onLocaleChanged,
+    required this.appearance,
+    required this.onAppearanceChanged,
+  });
+
+  final ValueChanged<Locale> onLocaleChanged;
+  final AppAppearance appearance;
+  final ValueChanged<AppAppearance> onAppearanceChanged;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -17,6 +28,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   int _selectedIndex = 0;
   String _usersFilter = 'all';
+  bool _isSidebarCollapsed = false;
 
   void _selectNavItem(int index, {String? filter}) {
     setState(() {
@@ -28,11 +40,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final pages = <Widget>[
       DashboardContent(onNavigate: _selectNavItem),
       UsersScreen(initialFilter: _usersFilter),
       const AdsScreen(),
+      SettingsScreen(
+        locale: Localizations.localeOf(context),
+        onLocaleChanged: widget.onLocaleChanged,
+        appearance: widget.appearance,
+        onAppearanceChanged: widget.onAppearanceChanged,
+      ),
     ];
+    final pageTitles = isEnglish
+        ? const ['Dashboard', 'Users', 'Ads', 'Settings']
+        : const ['لوحة التحكم', 'المستخدمون', 'الإعلانات', 'الإعدادات'];
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -44,6 +66,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 SideMenu(
                   selectedIndex: _selectedIndex,
                   onItemSelected: _selectNavItem,
+                  isCollapsed: _isSidebarCollapsed,
+                  onToggleCollapse: () => setState(
+                    () => _isSidebarCollapsed = !_isSidebarCollapsed,
+                  ),
                 ),
                 Expanded(child: IndexedStack(index: _selectedIndex, children: pages)),
               ],
@@ -54,10 +80,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return Scaffold(
           key: _scaffoldKey,
           appBar: AppBar(
-            title: const Text('مداد'),
+            title: Text(pageTitles[_selectedIndex]),
             centerTitle: false,
-            backgroundColor: Colors.white,
-            foregroundColor: _DashboardColors.ink,
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            foregroundColor: Theme.of(context).colorScheme.onSurface,
             surfaceTintColor: Colors.transparent,
           ),
           drawer: Drawer(
@@ -66,6 +92,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: SideMenu(
                 selectedIndex: _selectedIndex,
                 onItemSelected: _selectNavItem,
+                showCollapseButton: false,
               ),
             ),
           ),
@@ -85,8 +112,9 @@ class DashboardContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     return ColoredBox(
-      color: _DashboardColors.canvas,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('users').snapshots(),
@@ -94,8 +122,8 @@ class DashboardContent extends StatelessWidget {
             if (usersSnapshot.hasError) {
               return _DashboardMessage(
                 icon: Icons.cloud_off_outlined,
-                title: 'تعذر تحميل بيانات المستخدمين',
-                description: 'تحقق من الاتصال وصلاحيات قاعدة البيانات ثم أعد المحاولة.',
+                title: isEnglish ? 'Could not load users' : 'تعذر تحميل بيانات المستخدمين',
+                description: isEnglish ? 'Check the database connection and permissions, then try again.' : 'تحقق من الاتصال وصلاحيات قاعدة البيانات ثم أعد المحاولة.',
               );
             }
             if (!usersSnapshot.hasData) return const _DashboardLoading();
@@ -106,8 +134,8 @@ class DashboardContent extends StatelessWidget {
                 if (adsSnapshot.hasError) {
                   return _DashboardMessage(
                     icon: Icons.cloud_off_outlined,
-                    title: 'تعذر تحميل بيانات الإعلانات',
-                    description: 'تحقق من الاتصال وصلاحيات قاعدة البيانات ثم أعد المحاولة.',
+                    title: isEnglish ? 'Could not load ads' : 'تعذر تحميل بيانات الإعلانات',
+                    description: isEnglish ? 'Check the database connection and permissions, then try again.' : 'تحقق من الاتصال وصلاحيات قاعدة البيانات ثم أعد المحاولة.',
                   );
                 }
                 if (!adsSnapshot.hasData) return const _DashboardLoading();
@@ -144,41 +172,41 @@ class DashboardContent extends StatelessWidget {
                           _DashboardHeader(onNavigate: onNavigate),
                           const SizedBox(height: 24),
                           _SectionHeading(
-                            title: 'نظرة عامة',
-                            subtitle: 'ملخص مباشر لحركة المنصة',
+                            title: isEnglish ? 'Overview' : 'نظرة عامة',
+                            subtitle: isEnglish ? 'Live summary of platform activity' : 'ملخص مباشر لحركة المنصة',
                             trailing: _LiveBadge(),
                           ),
                           const SizedBox(height: 14),
                           _MetricGrid(
                             metrics: [
                               _MetricData(
-                                title: 'إجمالي المستخدمين',
+                                title: isEnglish ? 'Total users' : 'إجمالي المستخدمين',
                                 value: users.length,
-                                note: '$activeUsers مستخدم نشط',
+                                note: isEnglish ? '$activeUsers active users' : '$activeUsers مستخدم نشط',
                                 icon: Icons.groups_2_outlined,
                                 color: _DashboardColors.blue,
                                 onTap: () => onNavigate(1),
                               ),
                               _MetricData(
-                                title: 'طلبات الاعتماد',
+                                title: isEnglish ? 'Approval requests' : 'طلبات الاعتماد',
                                 value: pendingUsers.length,
-                                note: 'تجار ومندوبي توصيل',
+                                note: isEnglish ? 'Merchants and couriers to review' : 'تجار ومندوبي توصيل',
                                 icon: Icons.verified_user_outlined,
                                 color: _DashboardColors.amber,
                                 onTap: () => onNavigate(1, filter: 'pending'),
                               ),
                               _MetricData(
-                                title: 'الإعلانات المنشورة',
+                                title: isEnglish ? 'Approved ads' : 'الإعلانات المنشورة',
                                 value: approvedAds,
-                                note: 'من أصل ${ads.length} إعلان',
+                                note: isEnglish ? 'Out of ${ads.length} ads' : 'من أصل ${ads.length} إعلان',
                                 icon: Icons.campaign_outlined,
                                 color: _DashboardColors.teal,
                                 onTap: () => onNavigate(2),
                               ),
                               _MetricData(
-                                title: 'إعلانات بانتظار المراجعة',
+                                title: isEnglish ? 'Ads awaiting review' : 'إعلانات بانتظار المراجعة',
                                 value: pendingAds.length,
-                                note: 'تحتاج إلى إجراء',
+                                note: isEnglish ? 'Need action' : 'تحتاج إلى إجراء',
                                 icon: Icons.pending_actions_outlined,
                                 color: _DashboardColors.purple,
                                 onTap: () => onNavigate(2),
@@ -187,8 +215,8 @@ class DashboardContent extends StatelessWidget {
                           ),
                           const SizedBox(height: 28),
                           _SectionHeading(
-                            title: 'أداء المنصة',
-                            subtitle: 'تسجيلات المستخدمين والإعلانات خلال آخر 7 أيام',
+                            title: isEnglish ? 'Platform activity' : 'أداء المنصة',
+                            subtitle: isEnglish ? 'User and ad activity over the last 7 days' : 'تسجيلات المستخدمين والإعلانات خلال آخر 7 أيام',
                           ),
                           const SizedBox(height: 14),
                           _ResponsivePanels(
@@ -204,12 +232,12 @@ class DashboardContent extends StatelessWidget {
                           ),
                           const SizedBox(height: 28),
                           _SectionHeading(
-                            title: 'أحدث المستخدمين',
-                            subtitle: 'آخر الحسابات المسجلة في المنصة',
+                            title: isEnglish ? 'Recent users' : 'أحدث المستخدمين',
+                            subtitle: isEnglish ? 'Latest accounts registered on the platform' : 'آخر الحسابات المسجلة في المنصة',
                             trailing: TextButton.icon(
                               onPressed: () => onNavigate(1),
                               icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                              label: const Text('عرض الكل'),
+                              label: Text(isEnglish ? 'View all' : 'عرض الكل'),
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -234,6 +262,7 @@ class _DashboardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -243,18 +272,18 @@ class _DashboardHeader extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('مرحبًا بك 👋', style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 14)),
+            Text(isEnglish ? 'Welcome 👋' : 'مرحبًا بك 👋', style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 14)),
             const SizedBox(height: 4),
-            const Text(
-              'لوحة التحكم',
-              style: TextStyle(color: _DashboardColors.ink, fontSize: 28, fontWeight: FontWeight.w800),
+            Text(
+              isEnglish ? 'Dashboard' : 'لوحة التحكم',
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 28, fontWeight: FontWeight.w800),
             ),
           ],
         ),
         FilledButton.icon(
           onPressed: () => onNavigate(2),
           icon: const Icon(Icons.fact_check_outlined),
-          label: const Text('مراجعة الإعلانات'),
+          label: Text(isEnglish ? 'Review ads' : 'مراجعة الإعلانات'),
           style: FilledButton.styleFrom(
             backgroundColor: _DashboardColors.teal,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -310,7 +339,7 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: metric.onTap,
@@ -338,7 +367,7 @@ class _MetricCard extends StatelessWidget {
                   children: [
                     Text(metric.title, style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 13)),
                     const SizedBox(height: 6),
-                    Text('${metric.value}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: _DashboardColors.ink)),
+                    Text('${metric.value}', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface)),
                     Text(metric.note, style: TextStyle(color: Colors.blueGrey.shade400, fontSize: 11)),
                   ],
                 ),
@@ -367,7 +396,7 @@ class _SectionHeading extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: _DashboardColors.ink)),
+              Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
               const SizedBox(height: 3),
               Text(subtitle, style: TextStyle(fontSize: 12, color: Colors.blueGrey.shade500)),
             ],
@@ -382,15 +411,16 @@ class _SectionHeading extends StatelessWidget {
 class _LiveBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(color: const Color(0xFFE8F6F3), borderRadius: BorderRadius.circular(20)),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.circle, size: 7, color: _DashboardColors.teal),
           SizedBox(width: 6),
-          Text('مباشر', style: TextStyle(color: _DashboardColors.teal, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text(isEnglish ? 'LIVE' : 'مباشر', style: const TextStyle(color: _DashboardColors.teal, fontSize: 11, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -428,6 +458,7 @@ class _ActivityPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final userCounts = _weeklyCounts(users.map((doc) => doc.data()));
     final adCounts = _weeklyCounts(ads.map((doc) => doc.data()));
     final maxCount = [...userCounts, ...adCounts].fold<int>(0, (max, value) => value > max ? value : max);
@@ -438,9 +469,9 @@ class _ActivityPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              _Legend(color: _DashboardColors.blue, label: 'مستخدمون'),
+              _Legend(color: _DashboardColors.blue, label: isEnglish ? 'Users' : 'مستخدمون'),
               const SizedBox(width: 16),
-              _Legend(color: _DashboardColors.teal, label: 'إعلانات'),
+              _Legend(color: _DashboardColors.teal, label: isEnglish ? 'Ads' : 'إعلانات'),
             ],
           ),
           const SizedBox(height: 20),
@@ -464,7 +495,7 @@ class _ActivityPanel extends StatelessWidget {
                       if (index < 0 || index > 6) return const SizedBox.shrink();
                       return Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text(_weekdayLabel(index), style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
+                        child: Text(_weekdayLabel(index, isEnglish), style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
                       );
                     },
                   )),
@@ -501,22 +532,23 @@ class _ReviewPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     return _Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('قائمة المراجعة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _DashboardColors.ink)),
+          Text(isEnglish ? 'Review queue' : 'قائمة المراجعة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
           const SizedBox(height: 8),
-          Text('عناصر تنتظر قرارك', style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 12)),
+          Text(isEnglish ? 'Items waiting for your decision' : 'عناصر تنتظر قرارك', style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 12)),
           const SizedBox(height: 12),
-          _ReviewItem(icon: Icons.storefront_outlined, label: 'اعتماد التجار والمندوبين', count: pendingUsers, onTap: onUsersTap),
+          _ReviewItem(icon: Icons.storefront_outlined, label: isEnglish ? 'Merchant and courier approvals' : 'اعتماد التجار والمندوبين', count: pendingUsers, onTap: onUsersTap),
           const Divider(height: 1),
-          _ReviewItem(icon: Icons.campaign_outlined, label: 'إعلانات جديدة', count: pendingAds, onTap: onAdsTap),
+          _ReviewItem(icon: Icons.campaign_outlined, label: isEnglish ? 'New ads' : 'إعلانات جديدة', count: pendingAds, onTap: onAdsTap),
           const SizedBox(height: 10),
           TextButton.icon(
             onPressed: pendingUsers > 0 ? onUsersTap : onAdsTap,
             icon: const Icon(Icons.arrow_back_rounded, size: 17),
-            label: const Text('فتح قائمة المراجعة'),
+            label: Text(isEnglish ? 'Open review queue' : 'فتح قائمة المراجعة'),
           ),
         ],
       ),
@@ -542,7 +574,7 @@ class _ReviewItem extends StatelessWidget {
           children: [
             Icon(icon, color: _DashboardColors.teal, size: 20),
             const SizedBox(width: 10),
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 12, color: _DashboardColors.ink))),
+            Expanded(child: Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface))),
             Container(
               constraints: const BoxConstraints(minWidth: 28),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -563,7 +595,8 @@ class _RecentUsers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (users.isEmpty) {
-      return const _Panel(child: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('لا يوجد مستخدمون بعد'))));
+      final isEnglish = Localizations.localeOf(context).languageCode == 'en';
+      return _Panel(child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(isEnglish ? 'No users yet' : 'لا يوجد مستخدمون بعد'))));
     }
     return _Panel(
       padding: EdgeInsets.zero,
@@ -585,14 +618,21 @@ class _UserRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final role = data['role'] as String? ?? 'customer';
     final name = data['name'] as String? ?? 'مستخدم جديد';
     final phone = data['phone'] as String? ?? '—';
-    final roleName = switch (role) {
-      'merchant' => 'تاجر',
-      'delivery' => 'مندوب توصيل',
-      _ => 'عميل',
-    };
+    final roleName = isEnglish
+        ? switch (role) {
+            'merchant' => 'Merchant',
+            'delivery' => 'Courier',
+            _ => 'Customer',
+          }
+        : switch (role) {
+            'merchant' => 'تاجر',
+            'delivery' => 'مندوب توصيل',
+            _ => 'عميل',
+          };
     final color = switch (role) {
       'merchant' => _DashboardColors.teal,
       'delivery' => _DashboardColors.amber,
@@ -626,7 +666,7 @@ class _Legend extends StatelessWidget {
         children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 6),
-          Text(label, style: const TextStyle(fontSize: 11, color: _DashboardColors.ink)),
+          Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface)),
         ],
       );
 }
@@ -641,7 +681,7 @@ class _Panel extends StatelessWidget {
         width: double.infinity,
         padding: padding,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: const Color(0xFFE8EDF2)),
         ),
@@ -701,14 +741,14 @@ DateTime? _dateOf(Map<String, dynamic> data) {
   return null;
 }
 
-String _weekdayLabel(int index) {
+String _weekdayLabel(int index, bool isEnglish) {
   final day = DateTime.now().subtract(Duration(days: 6 - index)).weekday;
-  return const ['اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت', 'أحد'][day - 1];
+  return isEnglish
+      ? const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day - 1]
+      : const ['اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت', 'أحد'][day - 1];
 }
 
 abstract final class _DashboardColors {
-  static const canvas = Color(0xFFF5F7FA);
-  static const ink = Color(0xFF1E2A38);
   static const teal = Color(0xFF168C83);
   static const blue = Color(0xFF4778C7);
   static const amber = Color(0xFFD88A1B);
