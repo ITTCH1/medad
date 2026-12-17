@@ -1,68 +1,72 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
+import 'appwrite_upload_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/ad_model.dart';
 
 class AdService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseStorage _storage = FirebaseStorage.instance;
 
   // إضافة إعلان
   Future<String> addAd(AdModel ad) async {
-    DocumentReference docRef = await _firestore.collection('ads').add(ad.toJson());
+    final docRef = await _firestore.collection('ads').add(ad.toJson());
+
     return docRef.id;
   }
 
-  // رفع الصور
+  // رفع الصور إلى Cloudinary
   Future<List<String>> uploadImages(List<File> images, String adId) async {
-    List<String> urls = [];
-    for (int i = 0; i < images.length; i++) {
-      String fileName = 'ads/$adId/${DateTime.now().millisecondsSinceEpoch + i}_$i.jpg';
-      Reference ref = _storage.ref().child(fileName);
+    final uploader = AppwriteUploadService();
+    final urls = <String>[];
 
-      final bytes = await images[i].readAsBytes();
-      final metadata = SettableMetadata(contentType: 'image/jpeg');
-      final uploadTask = ref.putData(bytes, metadata);
-      final snapshot = await uploadTask;
-      final url = await snapshot.ref.getDownloadURL();
+    for (final image in images) {
+      final url = await uploader.uploadImage(
+        image,
+        purpose: 'ad',
+        recordId: adId,
+      );
+
       urls.add(url);
     }
+
     return urls;
   }
 
-  // الحصول على جميع الإعلانات النشطة والموافق عليها فقط
+  // الحصول على جميع الإعلانات النشطة والموافق عليها
   Stream<List<AdModel>> getAllAds() {
     return _firestore
         .collection('ads')
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => AdModel.fromJson(doc.data() as Map<String, dynamic>, doc.id))
-          .where((ad) => ad.status == 'active' && ad.isApproved)
-          .toList();
-    });
+          return snapshot.docs
+              .map((doc) => AdModel.fromJson(doc.data(), doc.id))
+              .where((ad) => ad.status == 'active' && ad.isApproved)
+              .toList();
+        });
   }
 
   // الحصول على إعلانات المستخدم
   Future<List<AdModel>> getUserAds(String userId) async {
-    QuerySnapshot snapshot = await _firestore
+    final snapshot = await _firestore
         .collection('ads')
         .where('userId', isEqualTo: userId)
         .orderBy('createdAt', descending: true)
         .get();
+
     return snapshot.docs
-        .map((doc) => AdModel.fromJson(doc.data() as Map<String, dynamic>, doc.id))
+        .map((doc) => AdModel.fromJson(doc.data(), doc.id))
         .toList();
   }
 
   // الحصول على إعلان واحد
   Future<AdModel?> getAd(String adId) async {
-    DocumentSnapshot doc = await _firestore.collection('ads').doc(adId).get();
-    if (doc.exists) {
-      return AdModel.fromJson(doc.data() as Map<String, dynamic>, doc.id);
+    final doc = await _firestore.collection('ads').doc(adId).get();
+
+    if (!doc.exists || doc.data() == null) {
+      return null;
     }
-    return null;
+
+    return AdModel.fromJson(doc.data()!, doc.id);
   }
 
   // تحديث إعلان
@@ -75,20 +79,22 @@ class AdService {
     await _firestore.collection('ads').doc(adId).delete();
   }
 
-  // البحث عن إعلانات الموافقة عليها فقط
+  // البحث عن الإعلانات
   Stream<List<AdModel>> searchAds(String keyword) {
-    // Firestore لا يدعم البحث النصي الكامل مباشرة
-    // حل بسيط: البحث في العنوان
     return _firestore
         .collection('ads')
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => AdModel.fromJson(doc.data() as Map<String, dynamic>, doc.id))
-          .where((ad) => ad.status == 'active' && ad.isApproved)
-          .where((ad) => ad.title.contains(keyword) || ad.description.contains(keyword))
-          .toList();
-    });
+          return snapshot.docs
+              .map((doc) => AdModel.fromJson(doc.data(), doc.id))
+              .where((ad) => ad.status == 'active' && ad.isApproved)
+              .where(
+                (ad) =>
+                    ad.title.contains(keyword) ||
+                    ad.description.contains(keyword),
+              )
+              .toList();
+        });
   }
 }
