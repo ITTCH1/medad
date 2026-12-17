@@ -1,8 +1,6 @@
+
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import '../firebase_options.dart';
 
 /// شاشة اختبار Firebase Storage
 class FirebaseStorageTest extends StatefulWidget {
@@ -13,164 +11,243 @@ class FirebaseStorageTest extends StatefulWidget {
 }
 
 class _FirebaseStorageTestState extends State<FirebaseStorageTest> {
-  String _status = 'جاري التهيئة...';
-  String _error = '';
+  String _status = 'جاري تجهيز اختبار Firebase Storage...';
+  String _details = '';
+
   bool _isTesting = false;
+  bool _isSuccess = false;
 
   @override
   void initState() {
     super.initState();
-    _initializeAndTest();
-  }
 
-  Future<void> _initializeAndTest() async {
-    if (_isTesting) return;
-    
-    setState(() {
-      _isTesting = true;
-      _status = '1️⃣ تحميل متغيرات البيئة...';
-      _error = '';
-    });
-
-    try {
-      // Load environment
-      try {
-        await dotenv.load(fileName: '.env.development');
-        _status = '✅ بيئة التطوير محملة';
-      } catch (e) {
-        _status = '⚠️ فشل تحميل .env - استخدام القيم الافتراضية';
-      }
-
-      await Future.delayed(Duration(seconds: 1));
-
-      setState(() {
-        _status = '2️⃣ تهيئة Firebase...';
-      });
-
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-
-      setState(() {
-        _status = '✅ Firebase تم التهيئة بنجاح';
-      });
-
-      await Future.delayed(Duration(seconds: 1));
-
-      await _testStorage();
-      
-    } catch (e) {
-      setState(() {
-        _status = '❌ فشل في التهيئة';
-        _error = e.toString();
-        _isTesting = false;
-      });
-    }
+    // Firebase تمت تهيئته مسبقاً في main.dart
+    _testStorage();
   }
 
   Future<void> _testStorage() async {
+    if (_isTesting) return;
+
+    setState(() {
+      _isTesting = true;
+      _isSuccess = false;
+      _status = '1️⃣ الاتصال بـ Firebase Storage...';
+      _details = '';
+    });
+
+    Reference? testRef;
+    bool uploaded = false;
+
     try {
-      setState(() {
-        _status = '3️⃣ الاتصال بـ Firebase Storage...';
-      });
-
+      // استخدام Firebase المهيأ مسبقاً في main.dart
       final storage = FirebaseStorage.instance;
-      
-      // التحقق من وجود Storage bucket
+
+      // الحصول على اسم Storage Bucket
       final bucket = storage.bucket;
-      setState(() {
-        _status = '4️⃣ Bucket: $bucket';
-      });
 
-      await Future.delayed(Duration(seconds: 1));
-
-      setState(() {
-        _status = '5️⃣ محاولة رفع ملف اختباري...';
-      });
-
-      // محاولة رفع ملف بسيط
-      final ref = storage.ref('test/connection_${DateTime.now().millisecondsSinceEpoch}.txt');
-      await ref.putString('Firebase Storage is working! ${DateTime.now()}');
-
-      setState(() {
-        _status = '6️⃣ الحصول على رابط الملف...';
-      });
-
-      final url = await ref.getDownloadURL();
-
-      setState(() {
-        _status = '✅ Firebase Storage يعمل بنجاح!';
-        _error = 'Bucket: $bucket\nURL: $url';
-        _isTesting = false;
-      });
-
-      // تنظيف - حذف الملف الاختباري
-      try {
-        await ref.delete();
-      } catch (e) {
-        // تجاهل خطأ الحذف
+      if (mounted) {
+        setState(() {
+          _status = '2️⃣ تم الاتصال بـ Firebase Storage';
+          _details = 'Bucket: $bucket';
+        });
       }
-      
-    } catch (e) {
+
+      await Future.delayed(const Duration(milliseconds: 700));
+
+      // إنشاء ملف اختباري باسم فريد
+      final fileName =
+          'connection_${DateTime.now().millisecondsSinceEpoch}.txt';
+
+      testRef = storage.ref('test/$fileName');
+
+      if (mounted) {
+        setState(() {
+          _status = '3️⃣ محاولة رفع ملف اختباري...';
+        });
+      }
+
+      // رفع الملف
+      await testRef.putString(
+        'Firebase Storage is working! ${DateTime.now()}',
+        format: PutStringFormat.raw,
+        metadata: SettableMetadata(
+          contentType: 'text/plain',
+        ),
+      );
+
+      uploaded = true;
+
+      if (mounted) {
+        setState(() {
+          _status = '4️⃣ تم رفع الملف بنجاح';
+        });
+      }
+
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      // اختبار إمكانية الحصول على رابط التنزيل
+      if (mounted) {
+        setState(() {
+          _status = '5️⃣ اختبار رابط تنزيل الملف...';
+        });
+      }
+
+      await testRef.getDownloadURL();
+
+      // حذف الملف الاختباري بعد اكتمال الاختبار
+      bool cleanupSuccessful = true;
+
+      try {
+        await testRef.delete();
+        uploaded = false;
+      } catch (e) {
+        cleanupSuccessful = false;
+      }
+
+      if (!mounted) return;
+
       setState(() {
-        _status = '❌ فشل اختبار Firebase Storage';
-        _error = 'Error: $e\n\nالخطوات:\n1. تأكد من تفعيل Storage في Firebase Console\n2. تحقق من اسم Bucket\n3. تأكد من Rules';
-        _isTesting = false;
+        _isSuccess = true;
+        _status = '✅ Firebase Storage يعمل بنجاح!';
+        _details = '''
+Bucket: $bucket
+
+Upload: SUCCESS
+Download URL: SUCCESS
+
+Test file cleanup: ${cleanupSuccessful ? 'SUCCESS' : 'FAILED'}
+
+تم اختبار الاتصال والرفع وإنشاء رابط التنزيل بنجاح.
+${cleanupSuccessful ? 'تم حذف الملف الاختباري.' : 'تعذر حذف الملف الاختباري تلقائياً.'}
+''';
       });
+
+    } catch (e) {
+      // محاولة حذف الملف إذا فشل الاختبار بعد رفعه
+      if (uploaded && testRef != null) {
+        try {
+          await testRef.delete();
+        } catch (_) {
+          // تجاهل خطأ التنظيف
+        }
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _isSuccess = false;
+        _status = '❌ فشل اختبار Firebase Storage';
+
+        _details = '''
+الخطأ:
+$e
+
+تحقق من:
+1. تفعيل Firebase Storage في Firebase Console.
+2. صحة اسم Storage Bucket.
+3. إعدادات Storage Security Rules.
+4. اتصال الإنترنت.
+5. صلاحيات App Check إذا كانت مفروضة على Storage.
+''';
+      });
+
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isTesting = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final Color statusColor = _isSuccess
+        ? Colors.green
+        : _isTesting
+            ? Colors.blue
+            : Colors.red;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text('اختبار Firebase Storage'),
-        backgroundColor: _error.contains('✅') ? Colors.green : (_isTesting ? Colors.blue : Colors.red),
+        title: const Text('اختبار Firebase Storage'),
+        backgroundColor: statusColor,
+        foregroundColor: Colors.white,
+        centerTitle: true,
       ),
+
       body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(24.0),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                _error.contains('✅') ? Icons.check_circle : 
-                _isTesting ? Icons.hourglass_empty : Icons.error,
-                size: 80,
-                color: _error.contains('✅') ? Colors.green : 
-                       _isTesting ? Colors.blue : Colors.red,
+                _isSuccess
+                    ? Icons.check_circle
+                    : _isTesting
+                        ? Icons.cloud_sync
+                        : Icons.error,
+                size: 85,
+                color: statusColor,
               ),
-              SizedBox(height: 24),
+
+              const SizedBox(height: 24),
+
               Text(
                 _status,
-                style: TextStyle(
-                  fontSize: 18,
+                style: const TextStyle(
+                  fontSize: 19,
                   fontWeight: FontWeight.bold,
                 ),
                 textAlign: TextAlign.center,
               ),
-              if (_error.isNotEmpty) ...[
-                SizedBox(height: 16),
+
+              if (_isTesting) ...[
+                const SizedBox(height: 20),
+                const CircularProgressIndicator(),
+              ],
+
+              if (_details.isNotEmpty) ...[
+                const SizedBox(height: 24),
+
                 Container(
-                  padding: EdgeInsets.all(16),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.grey[100],
-                    borderRadius: BorderRadius.circular(8),
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: statusColor.withValues(alpha: 0.4),
+                    ),
                   ),
                   child: SelectableText(
-                    _error,
-                    style: TextStyle(
-                      fontSize: 11,
+                    _details,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.7,
                       fontFamily: 'monospace',
                     ),
                   ),
                 ),
               ],
-              SizedBox(height: 32),
-              ElevatedButton.icon(
-                onPressed: _isTesting ? null : _initializeAndTest,
-                icon: Icon(Icons.refresh),
-                label: Text('إعادة الاختبار'),
+
+              const SizedBox(height: 32),
+
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _isTesting ? null : _testStorage,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('إعادة الاختبار'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.teal,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 15,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

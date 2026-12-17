@@ -21,11 +21,11 @@ class AddAdScreenState extends State<AddAdScreen> {
   final TextEditingController _priceController = TextEditingController();
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
-  
+
   String? _selectedCategory;
   List<File> _images = [];
   bool _isLoading = false;
-  
+
   final List<String> _categories = [
     'إلكترونيات',
     'أثاث',
@@ -54,7 +54,9 @@ class AddAdScreenState extends State<AddAdScreen> {
       return;
     }
 
-    setState(() => _isLoading: true);
+    setState(() {
+      _isLoading = true;
+    });
     try {
       // ضغط الصور قبل الرفع
       List<File> compressedImages = [];
@@ -79,23 +81,26 @@ class AddAdScreenState extends State<AddAdScreen> {
       String adId = await AdService().addAd(ad);
 
       // رفع الصور
-      List<String> imageUrls = await AdService().uploadImages(compressedImages, adId);
+      List<String> imageUrls = await AdService().uploadImages(
+        compressedImages,
+        adId,
+      );
 
       // تحديث الإعلان بصوره
       await AdService().updateAd(adId, {'images': imageUrls});
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم نشر الإعلان بنجاح')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('تم نشر الإعلان بنجاح')));
 
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('حدث خطأ: ${e.toString()}')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('حدث خطأ: ${e.toString()}')));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -105,7 +110,8 @@ class AddAdScreenState extends State<AddAdScreen> {
   Future<File?> _compressImage(File imageFile) async {
     try {
       final dir = await getTemporaryDirectory();
-      final targetPath = '${dir.path}/compressed_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final targetPath =
+          '${dir.path}/compressed_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final result = await FlutterImageCompress.compressAndGetFile(
         imageFile.absolute.path,
         targetPath,
@@ -113,7 +119,11 @@ class AddAdScreenState extends State<AddAdScreen> {
         minWidth: 1024,
         minHeight: 1024,
       );
-      return result;
+      if (result == null) {
+        return null;
+      }
+
+      return File(result.path);
     } catch (e) {
       debugPrint('❌ فشل ضغط الصورة: $e');
       return null;
@@ -139,27 +149,33 @@ class AddAdScreenState extends State<AddAdScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: _images.isEmpty
-                    ? Center(child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_photo_alternate, size: 40),
-                          Text('اضغط لإضافة صور'),
-                        ],
-                      ))
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.add_photo_alternate, size: 40),
+                            Text('اضغط لإضافة صور'),
+                          ],
+                        ),
+                      )
                     : ListView.builder(
                         scrollDirection: Axis.horizontal,
                         itemCount: _images.length,
                         itemBuilder: (context, index) {
                           return Padding(
                             padding: const EdgeInsets.all(4.0),
-                            child: Image.file(_images[index], width: 80, fit: BoxFit.cover),
+                            child: Image.file(
+                              _images[index],
+                              width: 80,
+                              fit: BoxFit.cover,
+                            ),
                           );
                         },
                       ),
               ),
             ),
             SizedBox(height: 15),
-            
+
             // عنوان
             TextFormField(
               controller: _titleController,
@@ -167,7 +183,7 @@ class AddAdScreenState extends State<AddAdScreen> {
               validator: (v) => v!.isEmpty ? 'الرجاء إدخال العنوان' : null,
             ),
             SizedBox(height: 15),
-            
+
             // وصف
             TextFormField(
               controller: _descController,
@@ -176,7 +192,7 @@ class AddAdScreenState extends State<AddAdScreen> {
               validator: (v) => v!.isEmpty ? 'الرجاء إدخال الوصف' : null,
             ),
             SizedBox(height: 15),
-            
+
             // السعر
             TextFormField(
               controller: _priceController,
@@ -185,7 +201,7 @@ class AddAdScreenState extends State<AddAdScreen> {
               validator: (v) => v!.isEmpty ? 'الرجاء إدخال السعر' : null,
             ),
             SizedBox(height: 15),
-            
+
             // التصنيف
             DropdownButtonFormField<String>(
               initialValue: _selectedCategory,
@@ -197,7 +213,7 @@ class AddAdScreenState extends State<AddAdScreen> {
               validator: (v) => v == null ? 'الرجاء اختيار التصنيف' : null,
             ),
             SizedBox(height: 15),
-            
+
             // الموقع
             TextFormField(
               controller: _locationController,
@@ -205,7 +221,7 @@ class AddAdScreenState extends State<AddAdScreen> {
               validator: (v) => v!.isEmpty ? 'الرجاء إدخال الموقع' : null,
             ),
             SizedBox(height: 15),
-            
+
             // رقم الهاتف
             TextFormField(
               controller: _phoneController,
@@ -214,7 +230,7 @@ class AddAdScreenState extends State<AddAdScreen> {
               validator: (v) => v!.isEmpty ? 'الرجاء إدخال رقم الهاتف' : null,
             ),
             SizedBox(height: 30),
-            
+
             // زر النشر
             _isLoading
                 ? Center(child: CircularProgressIndicator())

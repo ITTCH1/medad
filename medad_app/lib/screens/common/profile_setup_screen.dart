@@ -29,7 +29,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _confirmPasswordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
   File? _imageFile;
   bool _isLoading = false;
   bool _obscurePassword = true;
@@ -45,7 +46,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   Future<void> _pickImage() async {
-    final pickedFile = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final pickedFile = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+    );
     if (pickedFile != null) {
       setState(() => _imageFile = File(pickedFile.path));
     }
@@ -59,7 +62,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       File imageToUpload = _imageFile!;
       try {
         final dir = await getTemporaryDirectory();
-        final targetPath = '${dir.path}/profile_compressed_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final targetPath =
+            '${dir.path}/profile_compressed_${DateTime.now().millisecondsSinceEpoch}.jpg';
         final result = await FlutterImageCompress.compressAndGetFile(
           imageToUpload.absolute.path,
           targetPath,
@@ -68,7 +72,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           minHeight: 1024,
         );
         if (result != null) {
-          imageToUpload = File(result);
+          imageToUpload = File(result.path);
         }
       } catch (e) {
         debugPrint('⚠️ فشل ضغط الصورة، سيتم رفعها كما هي: $e');
@@ -76,8 +80,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
       final fileName =
           '${widget.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final ref =
-          FirebaseStorage.instance.ref().child('profile_images/$fileName');
+      final ref = FirebaseStorage.instance.ref().child(
+        'profile_images/$fileName',
+      );
 
       final bytes = await imageToUpload.readAsBytes();
       final metadata = SettableMetadata(
@@ -120,9 +125,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   Future<void> _saveProfile() async {
     // التحقق من الاسم
     if (_nameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الرجاء إدخال الاسم')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('الرجاء إدخال الاسم')));
       return;
     }
 
@@ -132,7 +137,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
     if (password.isEmpty || password.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('كلمة المرور يجب أن تكون 6 أحرف على الأقل')),
+        const SnackBar(
+          content: Text('كلمة المرور يجب أن تكون 6 أحرف على الأقل'),
+        ),
       );
       return;
     }
@@ -153,7 +160,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         uid: widget.uid,
         phone: widget.phone,
         name: _nameController.text.trim(),
-        email: _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
+        email: _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
         profileImage: imageUrl,
         role: widget.selectedRole,
         isApproved: widget.selectedRole == 'customer',
@@ -166,7 +175,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         await AuthService().linkPasswordToAccount(password);
       } catch (e) {
         // إذا كان الحساب مرتبط بالفعل، نستمر في الحفظ
-        if (!e.toString().contains('already-linked') && 
+        if (!e.toString().contains('already-linked') &&
             !e.toString().contains('already been linked')) {
           rethrow;
         }
@@ -184,7 +193,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 ? 'تم إنشاء حسابك بنجاح!'
                 : 'تم إرسال طلبك للمراجعة. سيتم إعلامك عند الموافقة.',
           ),
-          backgroundColor: widget.selectedRole == 'customer' ? Colors.green : Colors.orange,
+          backgroundColor: widget.selectedRole == 'customer'
+              ? Colors.green
+              : Colors.orange,
         ),
       );
 
@@ -212,7 +223,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('حدث خطأ: ${e.toString()}'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('حدث خطأ: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {
@@ -225,25 +239,29 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('إكمال الملف الشخصي'),
-      ),
+      appBar: AppBar(title: const Text('إكمال الملف الشخصي')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             children: [
               const SizedBox(height: 20),
-              
+
               // صورة الملف الشخصي
               GestureDetector(
                 onTap: _pickImage,
                 child: CircleAvatar(
                   radius: 60,
                   backgroundColor: Colors.grey[200],
-                  backgroundImage: _imageFile != null ? FileImage(_imageFile!) : null,
+                  backgroundImage: _imageFile != null
+                      ? FileImage(_imageFile!)
+                      : null,
                   child: _imageFile == null
-                      ? const Icon(Icons.camera_alt, size: 40, color: Colors.grey)
+                      ? const Icon(
+                          Icons.camera_alt,
+                          size: 40,
+                          color: Colors.grey,
+                        )
                       : null,
                 ),
               ),
@@ -253,32 +271,36 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 style: TextStyle(fontSize: 12, color: Colors.grey[600]),
               ),
               const SizedBox(height: 24),
-              
+
               // حقل الاسم
               TextField(
                 controller: _nameController,
                 decoration: InputDecoration(
                   labelText: 'الاسم كاملاً *',
                   hintText: 'مثال: أحمد محمد',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   prefixIcon: const Icon(Icons.person),
                 ),
               ),
               const SizedBox(height: 16),
-              
+
               // حقل البريد الإلكتروني
               TextField(
                 controller: _emailController,
                 decoration: InputDecoration(
                   labelText: 'البريد الإلكتروني (اختياري)',
                   hintText: 'example@email.com',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   prefixIcon: const Icon(Icons.email),
                 ),
                 keyboardType: TextInputType.emailAddress,
               ),
               const SizedBox(height: 16),
-              
+
               // حقل كلمة المرور
               TextField(
                 controller: _passwordController,
@@ -286,19 +308,24 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 decoration: InputDecoration(
                   labelText: 'كلمة المرور *',
                   hintText: '6 أحرف على الأقل',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   prefixIcon: const Icon(Icons.lock),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                      _obscurePassword
+                          ? Icons.visibility
+                          : Icons.visibility_off,
                     ),
-                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
                 keyboardType: TextInputType.visiblePassword,
               ),
               const SizedBox(height: 16),
-              
+
               // حقل تأكيد كلمة المرور
               TextField(
                 controller: _confirmPasswordController,
@@ -306,20 +333,26 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 decoration: InputDecoration(
                   labelText: 'تأكيد كلمة المرور *',
                   hintText: 'أعد إدخال كلمة المرور',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscureConfirmPassword ? Icons.visibility : Icons.visibility_off,
+                      _obscureConfirmPassword
+                          ? Icons.visibility
+                          : Icons.visibility_off,
                     ),
-                    onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                    onPressed: () => setState(
+                      () => _obscureConfirmPassword = !_obscureConfirmPassword,
+                    ),
                   ),
                 ),
                 keyboardType: TextInputType.visiblePassword,
               ),
-              
+
               const SizedBox(height: 32),
-              
+
               // زر إنشاء الحساب
               _isLoading
                   ? const Center(child: CircularProgressIndicator())
